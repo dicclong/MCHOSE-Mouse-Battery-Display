@@ -176,6 +176,7 @@ internal sealed class DiagnosticContext
     public int FastFailureStreak;
     public int ListenerActive;
     public int ListenerRetiring;
+    public int HistoryEntryCount;
     public DateTime NowLocal = DateTime.Now;
 }
 
@@ -228,7 +229,7 @@ internal static class DiagnosticReport
         sb.AppendLine("主题：" + (string.Equals(s.theme, "light", StringComparison.OrdinalIgnoreCase) ? "浅色" : "深色"));
         sb.AppendLine("低电量提醒：20% " + (n.low20 ? "开" : "关") + " / 10% " + (n.low10 ? "开" : "关") + " / 5% " + (n.low5 ? "开" : "关"));
         sb.AppendLine("充满提醒：" + (n.fullyCharged ? "开" : "关"));
-        sb.AppendLine("电量历史：" + (s.historyEnabled ? "开" : "关"));
+        sb.AppendLine("电量历史：" + (s.historyEnabled ? "开" : "关") + "（记录 " + c.HistoryEntryCount + " 条）");
         sb.AppendLine("配置文件：" + (string.IsNullOrEmpty(c.SettingsPath) ? "内存模式" : c.SettingsPath));
         sb.AppendLine("日志目录：" + (string.IsNullOrEmpty(c.LogDirectory) ? "未知" : c.LogDirectory));
         return sb.ToString().TrimEnd();

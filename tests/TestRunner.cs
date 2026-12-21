@@ -164,7 +164,7 @@ namespace BatteryStrings.Tests
             Run("build number is present and exposed by assembly metadata", delegate
             {
                 Assert(!string.IsNullOrEmpty(BuildInfo.Number), "BuildInfo.Number is empty");
-                Assert(BuildInfo.Number == "1.2.0-beta.2", "unexpected build number: " + BuildInfo.Number);
+                Assert(BuildInfo.Number == "1.2.0-beta.3", "unexpected build number: " + BuildInfo.Number);
                 var asm = typeof(BuildInfo).Assembly;
                 var info = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
                     asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
@@ -1323,6 +1323,7 @@ namespace BatteryStrings.Tests
 
             Beta01Tests.RunAll(Run);
             Beta02Tests.RunAll(Run);
+            Beta03Tests.RunAll(Run);
 
             Console.WriteLine();
             Run("five battery color boundaries and icon cache", delegate {

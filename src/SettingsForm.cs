@@ -12,6 +12,9 @@ internal sealed class SettingsForm : Form
     private readonly Label lblGeneral = new Label();
     private readonly Label lblNotify = new Label();
     private readonly Label lblRefresh = new Label();
+    private readonly Label lblHistory = new Label();
+    internal readonly CheckBox cbHistory = new CheckBox();
+    internal readonly Button btnHistory = new Button();
     internal readonly CheckBox cbStartup = new CheckBox();
     internal readonly CheckBox cbStartupHidden = new CheckBox();
     internal readonly CheckBox cbCloseToTray = new CheckBox();
@@ -66,9 +69,11 @@ internal sealed class SettingsForm : Form
         StyleSection(lblGeneral, "常规");
         StyleSection(lblNotify, "通知");
         StyleSection(lblRefresh, "刷新");
+        StyleSection(lblHistory, "电量历史");
         Controls.Add(lblGeneral);
         Controls.Add(lblNotify);
         Controls.Add(lblRefresh);
+        Controls.Add(lblHistory);
 
         StyleCheck(cbStartup, "开机自动启动");
         StyleCheck(cbStartupHidden, "启动时隐藏主窗口");
@@ -79,6 +84,18 @@ internal sealed class SettingsForm : Form
         StyleCheck(cbFull, "充满电量提醒");
         StyleCheck(cbSmart, "智能自动刷新");
         StyleCheck(cbRealtime, "实时设备监听");
+        StyleCheck(cbHistory, "记录电量历史（保留最近 7 天）");
+        btnHistory.Text = "查看电量历史…";
+        btnHistory.FlatStyle = FlatStyle.Flat;
+        btnHistory.FlatAppearance.BorderSize = 1;
+        btnHistory.FlatAppearance.BorderColor = Theme.Border;
+        btnHistory.BackColor = Theme.Card;
+        btnHistory.ForeColor = Theme.TextMain;
+        btnHistory.Font = MainForm.MakeFont(9F, FontStyle.Regular);
+        btnHistory.Cursor = Cursors.Hand;
+        btnHistory.Click += (s, e) => owner.ShowHistory();
+        Controls.Add(cbHistory);
+        Controls.Add(btnHistory);
         Controls.Add(cbStartup);
         Controls.Add(cbStartupHidden);
         Controls.Add(cbCloseToTray);
@@ -211,6 +228,7 @@ internal sealed class SettingsForm : Form
         cbFull.Checked = s.notifications.fullyCharged;
         cbSmart.Checked = s.smartRefresh;
         cbRealtime.Checked = s.realTimeListener;
+        cbHistory.Checked = s.historyEnabled;
         cbCustom.Checked = s.customRefreshSeconds > 0;
         numSeconds.Enabled = cbCustom.Checked;
         int value = s.customRefreshSeconds > 0 ? s.customRefreshSeconds : 30;
@@ -227,6 +245,7 @@ internal sealed class SettingsForm : Form
         draft.closeToTray = cbCloseToTray.Checked;
         draft.smartRefresh = cbSmart.Checked;
         draft.realTimeListener = cbRealtime.Checked;
+        draft.historyEnabled = cbHistory.Checked;
         draft.notifications.low20 = cbLow20.Checked;
         draft.notifications.low10 = cbLow10.Checked;
         draft.notifications.low5 = cbLow5.Checked;
@@ -258,6 +277,12 @@ internal sealed class SettingsForm : Form
         y += 26;
         int[] refreshY = PlaceChecks(y, 28, cbSmart, cbRealtime);
         y = refreshY[refreshY.Length - 1] + 28;
+
+        lblHistory.SetBounds(x, y, width, 20);
+        y += 26;
+        cbHistory.SetBounds(x, y, 300, 24);
+        btnHistory.SetBounds(x + width - 116, y - 3, 116, 30);
+        y += 34;
 
         btnAdvanced.SetBounds(x, y, 160, 28);
         y += 32;
