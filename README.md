@@ -6,12 +6,13 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | `1.2.0-beta.3`（2026-12-21，已合并至 `main`） |
-| 稳定基线 | `v1.1.3` |
+| 当前版本 | `1.2.0`（2026-12-22，正式版） |
+| 上一稳定版 | `v1.1.3` |
 | 自动化测试 | 74 / 74 通过 |
 | 运行要求 | Windows 10 / 11（x64 或 x86），系统自带 .NET Framework 4.x |
 
-版本说明：[`BETA3_RELEASE.md`](BETA3_RELEASE.md) · [`BETA2_RELEASE.md`](BETA2_RELEASE.md) · [`BETA1_RELEASE.md`](BETA1_RELEASE.md)
+发布说明：[`RELEASE_1.2.0.md`](RELEASE_1.2.0.md)  
+历史版本：[`BETA3_RELEASE.md`](BETA3_RELEASE.md) · [`BETA2_RELEASE.md`](BETA2_RELEASE.md) · [`BETA1_RELEASE.md`](BETA1_RELEASE.md)
 
 ## 界面预览
 
@@ -28,7 +29,7 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 - **磁吸充电实时推送**：监听 HID 输入报告（FF01 子类型 02），充电状态变化即时反映到图标与界面，无需等待轮询；随后自动补一次电量扫描校准百分比。
 - **多设备独立状态**：同时接入多个鼠标时各自维护电量、连接与离线状态，下拉框自由切换；推送只更新对应设备，不会把选择跳回别的设备。
 
-### 桌面体验与通知（1.2.0-beta.1 ~ beta.3）
+### 桌面体验与通知（1.2.0 新增，beta.1 ~ beta.3 逐步交付）
 
 - **分级电量通知（beta.1）**：20% / 10% / 5% 三档 Windows 托盘通知，跨档只提示最高严重等级，同一放电轮次不重复；充电回升至 25% / 15% / 10% 后恢复对应档位提醒资格，提醒状态按物理设备保存并在重启后保留。充电、离线、未知、读取失败等状态不触发低电量提醒；可选充满提醒默认关闭，仅接受协议确认的 100% 充满状态。
 - **独立设置面板（beta.2）**：集中管理常规（开机自启、启动隐藏、常驻托盘）、通知、刷新与电量历史；高级选项按需展开，包含自定义刷新周期（3–3600 秒）、设备详情、打开日志目录、复制诊断信息与深色 / 浅色主题；支持恢复默认与取消。
@@ -46,7 +47,7 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 
 ## 快速开始
 
-1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（仓库内为当前 `1.2.0-beta.3`；稳定版见 [Releases · v1.1.3](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.1.3)），或按下方步骤从源码构建。
+1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（当前 `1.2.0` 正式版，见 [Releases · v1.2.0](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.2.0)），或按下方步骤从源码构建。
 2. 双击运行，程序出现在系统托盘并自动检测鼠标。
 3. 单击托盘图标切换主窗口显示 / 隐藏，双击打开主窗口，右键打开托盘菜单。
 
@@ -88,7 +89,7 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 
 在设置面板的“高级选项”中可开启自定义刷新周期（3–3600 秒），启用后覆盖上表间隔，但仍由统一调度器执行，保留单轮在途扫描、超时隔离与失败退避。
 
-### 电量历史与续航统计（1.2.0-beta.3）
+### 电量历史与续航统计（1.2.0）
 
 - **开启**：托盘菜单“设置”→“电量历史”→勾选“记录电量历史（保留最近 7 天）”，点“确定”后生效；默认关闭，关闭开关不会删除已有记录。
 - **查看**：在同一区域点“查看电量历史…”，可切换设备并查看摘要与 7 日折线图。
@@ -104,7 +105,7 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 - 记录保存于 `%LocalAppData%\BatteryStrings\history.json`，保留最近 7 天、最多 8000 条，采用临时文件写入 + 原子替换；重启后从已存记录恢复设备状态，不重复写基线。
 - 历史文件损坏时保留为 `history.json.corrupt-<时间戳>` 并恢复为空记录；备份失败时不覆盖原文件。
 
-## 设置与配置（1.2.0-beta.3）
+## 设置与配置（1.2.0）
 
 托盘菜单点击“设置”打开独立面板，修改后点“确定”立即生效并保存：
 
@@ -218,17 +219,18 @@ dist/                      预编译的 BatteryStrings.exe 及 Beta 交付物
   - `E5`：Feature Report `0x11`、命令 `0x06`，字节取反编码。
   - `LC`：Feature Report `0x06`、命令 `0x87`，仅支持有线电量查询。
 - 仅支持 Windows。
-- 1.2.0-beta.3 的自动化测试覆盖 500 次窗口显示 / 隐藏、500 次快速手动刷新合并、100 次设备切换与 150% 布局缩放；尚未进行真实鼠标通知展示、睡眠唤醒、跨屏 DPI、Explorer 重启及 24 / 72 小时常驻实机验收。
+- 1.2.0 的自动化测试覆盖 500 次窗口显示 / 隐藏、500 次快速手动刷新合并、100 次设备切换与 150% 布局缩放；尚未进行真实鼠标通知展示、睡眠唤醒、跨屏 DPI、Explorer 重启及 24 / 72 小时常驻实机验收。
 - 续航估算基于本机记录的有效放电样本，样本不足时不会给出估算；估算范围仅供参考。
 
 ## 版本记录
 
 | 版本 | 主要内容 | 文档 |
 | --- | --- | --- |
+| **`1.2.0`** | **正式版**：汇总 beta.1 ~ beta.3 的分级通知、设置面板、状态文案、电量历史与续航统计 | [`RELEASE_1.2.0.md`](RELEASE_1.2.0.md) |
 | `1.2.0-beta.3` | 可选电量历史、7 日续航统计、历史窗口、压力 / 切换 / 缩放自动化验收 | [`BETA3_RELEASE.md`](BETA3_RELEASE.md) |
 | `1.2.0-beta.2` | 独立设置面板、清晰状态文案、诊断增强、精简托盘菜单与单击切换 | [`BETA2_RELEASE.md`](BETA2_RELEASE.md) |
 | `1.2.0-beta.1` | 分级电量通知、统一 JSON 配置、迁移与损坏恢复 | [`BETA1_RELEASE.md`](BETA1_RELEASE.md) |
-| `v1.1.3` | 稳定基线版本 | [Release](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.1.3) |
+| `v1.1.3` | 上一稳定基线版本 | [Release](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.1.3) |
 
 ## 许可证
 

@@ -14,13 +14,13 @@ using System.Threading;
 [assembly: AssemblyProduct("BatteryStrings")]
 [assembly: AssemblyVersion("1.2.0.0")]
 [assembly: AssemblyFileVersion("1.2.0.0")]
-[assembly: AssemblyInformationalVersion("1.2.0-beta.3")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
 
 internal static class BuildInfo
 {
-    // 1.2.0-beta.3：可选电量历史、七日趋势、续航估算与压力/回归验收。
-    public const string Number = "1.2.0-beta.3";
-    public const string ReleaseDate = "2026-12-21";
+    // 1.2.0 正式版：分级通知、独立设置面板、可选电量历史与续航统计。
+    public const string Number = "1.2.0";
+    public const string ReleaseDate = "2026-12-22";
 }
 
 internal sealed class ResourceCounts
