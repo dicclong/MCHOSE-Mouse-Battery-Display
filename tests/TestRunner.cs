@@ -164,7 +164,7 @@ namespace BatteryStrings.Tests
             Run("build number is present and exposed by assembly metadata", delegate
             {
                 Assert(!string.IsNullOrEmpty(BuildInfo.Number), "BuildInfo.Number is empty");
-                Assert(BuildInfo.Number == "1.1.3", "unexpected build number: " + BuildInfo.Number);
+                Assert(BuildInfo.Number == "1.2.0-beta.1", "unexpected build number: " + BuildInfo.Number);
                 var asm = typeof(BuildInfo).Assembly;
                 var info = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
                     asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
@@ -1198,7 +1198,7 @@ namespace BatteryStrings.Tests
             Run("MC charge-only HID push updates hidden tray before calibration", delegate {
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
                 using (var pipe = new SimulatedPipeDevice(1))
-                using (var form = new MainForm(true))
+                using (var form = new MainForm(true, AppSettingsStore.InMemory()))
                 {
                     var handle = form.Handle;
                     var coord = (ScanCoordinator)typeof(MainForm).GetField("scanCoordinator",flags).GetValue(form);
@@ -1245,7 +1245,7 @@ namespace BatteryStrings.Tests
                 MainForm form = null;
                 try
                 {
-                    form = new MainForm(true);
+                    form = new MainForm(true, AppSettingsStore.InMemory());
                     var flags = BindingFlags.Instance | BindingFlags.NonPublic;
                     var apply = typeof(MainForm).GetMethod("ApplyScanCompletion", flags);
                     var render = typeof(MainForm).GetMethod("RenderSelected", flags);
@@ -1320,6 +1320,8 @@ namespace BatteryStrings.Tests
                 }
                 finally { Environment.SetEnvironmentVariable("FAKE_SCAN_MODE", oldMode); }
             });
+
+            Beta01Tests.RunAll(Run);
 
             Console.WriteLine();
             Run("five battery color boundaries and icon cache", delegate {

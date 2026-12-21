@@ -46,7 +46,7 @@ namespace BatteryStrings.Tests
             IntPtr listenerHandle = IntPtr.Zero;
             try
             {
-                form = new MainForm(true);
+                form = new MainForm(true, AppSettingsStore.InMemory());
                 var ifaces = new List<HidInterfaceInfo>();
                 ifaces.Add(new HidInterfaceInfo
                 {
