@@ -250,6 +250,7 @@ internal sealed class ScanCoordinator
     private int timeoutFailureStreak;
     private int fastFailureStreak;
     private DateTime nextAutoAllowedUtc = DateTime.MinValue;
+    private DateTime nextAutoScanUtc = DateTime.MinValue;
     private DateTime lastCompletionUtc = DateTime.MinValue;
     private int recommendedIntervalMs = 30000;
     private List<HidInterfaceInfo> knownTargets = new List<HidInterfaceInfo>();
@@ -313,6 +314,8 @@ internal sealed class ScanCoordinator
     public int TimeoutFailureStreak { get { lock (sync) return timeoutFailureStreak; } }
     public int FastFailureStreak { get { lock (sync) return fastFailureStreak; } }
     public DateTime NextAutoAllowedUtc { get { lock (sync) return nextAutoAllowedUtc; } }
+    // 下一次自动扫描的真实排期时间（含失败退避）；未排期时为 DateTime.MinValue。
+    public DateTime NextAutoScanUtc { get { lock (sync) return nextAutoScanUtc; } }
     public bool BlockedByUnreapedWorker { get { lock (sync) return blockedByUnreapedWorker; } }
     public int KnownTargetCount { get { lock (sync) return knownTargets.Count; } }
 
@@ -428,6 +431,7 @@ internal sealed class ScanCoordinator
 
     private ActiveRun CreateRunLocked(string trigger, bool manual, bool forceFull)
     {
+        nextAutoScanUtc = DateTime.MinValue;
         autoTimer.Change(Timeout.Infinite, Timeout.Infinite);
         if (retryPending) { retryPending = false; retryTimer.Change(Timeout.Infinite, Timeout.Infinite); }
         generatedRunSequence++;
@@ -668,8 +672,11 @@ internal sealed class ScanCoordinator
 
     private void ScheduleAutoLocked(int delayMs)
     {
+        nextAutoScanUtc = DateTime.MinValue;
         if (!autoEnabled || paused || blockedByUnreapedWorker) return;
-        autoTimer.Change(Math.Max(10, delayMs), Timeout.Infinite);
+        int delay = Math.Max(10, delayMs);
+        nextAutoScanUtc = utcNow().AddMilliseconds(delay);
+        autoTimer.Change(delay, Timeout.Infinite);
     }
 
     private void CancelRetryLocked()
@@ -683,6 +690,7 @@ internal sealed class ScanCoordinator
 
     private void CancelTimersLocked()
     {
+        nextAutoScanUtc = DateTime.MinValue;
         try { autoTimer.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
         CancelRetryLocked();
     }

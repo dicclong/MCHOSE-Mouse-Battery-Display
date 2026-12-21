@@ -945,11 +945,11 @@ internal sealed class DeviceChoice
 
 internal class MainForm : Form
 {
-    private static readonly Color BgColor = Color.FromArgb(25, 27, 32);
-    private static readonly Color CardColor = Color.FromArgb(37, 40, 47);
-    private static readonly Color TxtMain = Color.FromArgb(244, 246, 250);
-    private static readonly Color TxtSub = Color.FromArgb(161, 168, 181);
-    private static readonly Color Accent = Color.FromArgb(56,189,248);
+    private static Color BgColor { get { return Theme.Bg; } }
+    private static Color CardColor { get { return Theme.Card; } }
+    private static Color TxtMain { get { return Theme.TextMain; } }
+    private static Color TxtSub { get { return Theme.TextSub; } }
+    private static Color Accent { get { return Theme.Accent; } }
 
     private readonly Timer animation = new Timer { Interval = 16 };
     private readonly Stopwatch animationClock = new Stopwatch();
@@ -1053,7 +1053,7 @@ internal class MainForm : Form
         }
     }
 
-    private static Font MakeFont(float size, FontStyle style)
+    internal static Font MakeFont(float size, FontStyle style)
     {
         string[] names = { "Segoe UI Variable Display", "Microsoft YaHei UI", "Segoe UI" };
         foreach (var n in names)
@@ -1075,6 +1075,7 @@ internal class MainForm : Form
         this.startHidden = startHidden;
         settingsStore = appSettingsStore ?? AppSettingsStore.InMemory();
         settings = settingsStore.Settings;
+        Theme.Apply(settings.theme);
         notificationManager = new BatteryNotificationManager(settings);
         listenerManager = new DeviceListenerManager(OnListenerSignal);
         scanCoordinator = new ScanCoordinator(new ProcessScanExecutor(Application.ExecutablePath, scanTimings),
@@ -1146,10 +1147,15 @@ internal class MainForm : Form
         btnRefresh.FlatStyle = FlatStyle.Flat;
         btnRefresh.FlatAppearance.BorderSize = 0;
         btnRefresh.BackColor = Accent;
-        btnRefresh.ForeColor = Color.FromArgb(20, 20, 20);
+        btnRefresh.ForeColor = Theme.AccentText;
         btnRefresh.Font = MakeFont(9F, FontStyle.Bold);
         btnRefresh.Cursor = Cursors.Hand;
-        btnRefresh.Click += (s, e) => RequestScan("ui-manual", true, false);
+        btnRefresh.Click += (s, e) =>
+        {
+            var current = registry.Selected;
+            bool fullNeeded = current == null || current.ReadError;
+            RequestScan("ui-manual", true, fullNeeded);
+        };
         Controls.Add(btnRefresh);
 
         chkAuto.Text = "智能自动刷新";
@@ -1163,8 +1169,9 @@ internal class MainForm : Form
         btnDetails.Text = "设备详情";
         btnDetails.SetBounds(276,252,116,30);
         btnDetails.FlatStyle = FlatStyle.Flat;
-        btnDetails.FlatAppearance.BorderColor = Color.FromArgb(53,57,66);
+        btnDetails.FlatAppearance.BorderColor = Theme.Border;
         btnDetails.BackColor = CardColor;
+        btnDetails.ForeColor = TxtMain;
         btnDetails.Click += (s,e) => ShowDetails();
         Controls.Add(btnDetails);
 
@@ -1178,6 +1185,7 @@ internal class MainForm : Form
         tray.ContextMenuStrip.Items.Add(startupItem);
         tray.ContextMenuStrip.Items.Add(residentItem);
         tray.ContextMenuStrip.Items.Add("设备详情", null, (s,e) => ShowDetails());
+        tray.ContextMenuStrip.Items.Add("设置", null, (s,e) => OpenSettings());
         tray.ContextMenuStrip.Items.Add(new ToolStripSeparator());
         tray.ContextMenuStrip.Items.Add("退出", null, (s,e) => { exitRequested = true; Close(); });
         animation.Tick += (s,e) =>
@@ -1188,6 +1196,7 @@ internal class MainForm : Form
             if (t>=1) animation.Stop();
         };
         tray.DoubleClick += (s, e) => RestoreWindow();
+        tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleWindowFromTray(); };
         tray.BalloonTipClicked += (s, e) => RestoreWindow();
         tray.Visible = true;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -1445,6 +1454,11 @@ internal class MainForm : Form
         AppLog.Write("app_resources_released", "resources", ResourceCounts.Capture());
     }
 
+    // 测试可注入开机自启读写，避免触碰真实注册表。
+    internal Func<bool> StartupEnabledProvider = null;
+    internal Func<bool, bool, bool> StartupRegistrationWriter = null;
+    internal string LastSettingsError = "";
+
     private void ToggleResident()
     {
         bool next = !resident;
@@ -1464,35 +1478,152 @@ internal class MainForm : Form
         return "\"" + Application.ExecutablePath + "\"" + (settings.startupHidden ? " --tray" : "");
     }
 
-    private bool StartupEnabled()
+    internal bool StartupEnabled()
     {
+        if (StartupEnabledProvider != null) return StartupEnabledProvider();
         try { using(var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
             return k!=null && string.Equals(k.GetValue("BatteryStrings") as string,StartupCommand(),StringComparison.OrdinalIgnoreCase); }
         catch { return false; }
     }
 
-    private void ToggleStartup()
+    // enabled=true 时写入 Run 项（按 startupHidden 决定是否带 --tray）；false 时删除。
+    private bool SetStartupRegistration(bool enabled, bool hidden)
     {
-        try { using(var k=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
-            if(StartupEnabled()) k.DeleteValue("BatteryStrings",false);
-            else k.SetValue("BatteryStrings",StartupCommand());
-            startupItem.Checked=StartupEnabled(); }
-        catch(Exception ex) { MessageBox.Show(ex.Message,"无法修改开机自启"); }
+        if (StartupRegistrationWriter != null) return StartupRegistrationWriter(enabled, hidden);
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+            {
+                if (enabled) k.SetValue("BatteryStrings", "\"" + Application.ExecutablePath + "\"" + (hidden ? " --tray" : ""));
+                else k.DeleteValue("BatteryStrings", false);
+            }
+            startupItem.Checked = StartupEnabled();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LastSettingsError = "无法修改开机自启：" + ex.Message;
+            return false;
+        }
     }
 
-    private void ShowDetails()
+    private void ToggleStartup()
     {
-        var d=registry.Selected;
-        string info=d==null?"未检测到设备":string.Format(
-            "设备：{0}\r\nVID / PID：{1:X4} / {2:X4}\r\n协议：{3}\r\n固件：0x{4:X8}\r\n连接：{5}\r\n电量：{6}\r\n状态：{7}\r\n来源：{8}\r\n更新：{9:yyyy-MM-dd HH:mm:ss.fff}\r\n监听接口：{10}",
-            d.DisplayLabel,d.Vid,d.Pid,d.Protocol,d.FwRaw,d.ConnectionText,d.IsBatteryVisible?d.Battery+"%":"未知",
-            d.StateText,d.LastSource,d.LastUpdatedUtc.ToLocalTime(),listenerManager.ActiveCount);
-        using(var dialog=new Form { Text="设备详情",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(370,290),BackColor=BgColor,ForeColor=TxtMain,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi })
+        LastSettingsError = "";
+        if (!SetStartupRegistration(!StartupEnabled(), settings.startupHidden))
+            MessageBox.Show(LastSettingsError, "无法修改开机自启");
+    }
+
+    internal void ApplyTheme()
+    {
+        Theme.Apply(settings.theme);
+        BackColor = BgColor;
+        ForeColor = TxtMain;
+        lblDeviceName.ForeColor = TxtMain;
+        lblDeviceSub.ForeColor = TxtSub;
+        cboDevice.BackColor = CardColor;
+        cboDevice.ForeColor = TxtMain;
+        batteryPanel.BackColor = BgColor;
+        lblDetail.ForeColor = TxtSub;
+        btnRefresh.BackColor = Accent;
+        btnRefresh.ForeColor = Theme.AccentText;
+        chkAuto.ForeColor = TxtSub;
+        btnDetails.BackColor = CardColor;
+        btnDetails.ForeColor = TxtMain;
+        btnDetails.FlatAppearance.BorderColor = Theme.Border;
+        batteryPanel.Invalidate();
+        RenderSelected();
+    }
+
+    internal AppSettings SettingsSnapshot()
+    {
+        return settings.Clone();
+    }
+
+    // 设置面板点击“确定”时一次性应用：先落盘 JSON，再同步开机自启与运行状态；失败回滚内存配置。
+    internal bool ApplySettings(AppSettings draft, bool startupEnabled, out string error)
+    {
+        error = "";
+        if (draft == null) { error = "设置无效"; return false; }
+        AppSettings backup = settings.Clone();
+        settings.ApplyFrom(draft);
+        if (!settingsStore.Save())
         {
-            var box=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Text=info+"\r\n版本："+BuildInfo.Number, Dock=DockStyle.Fill,BackColor=CardColor,ForeColor=TxtMain };
+            settings.ApplyFrom(backup);
+            error = "无法保存设置：" + settingsStore.LastError;
+            return false;
+        }
+        LastSettingsError = "";
+        if (!SetStartupRegistration(startupEnabled, settings.startupHidden))
+        {
+            settings.ApplyFrom(backup);
+            settingsStore.Save();
+            error = LastSettingsError;
+            return false;
+        }
+        resident = settings.closeToTray;
+        residentItem.Checked = resident;
+        startupItem.Checked = StartupEnabled();
+        if (chkAuto.Checked != settings.smartRefresh) chkAuto.Checked = settings.smartRefresh;
+        else if (!settings.smartRefresh) chargeProbe.Stop();
+        if (!settings.realTimeListener) StopListeners();
+        else StartListenersFromRegistry();
+        ApplyTheme();
+        UpdateAutoIntervalAndReschedule();
+        RenderSelected();
+        AppLog.Write("settings_applied", "smartRefresh", settings.smartRefresh,
+            "realTimeListener", settings.realTimeListener, "closeToTray", settings.closeToTray,
+            "customRefreshSeconds", settings.customRefreshSeconds, "theme", settings.theme);
+        return true;
+    }
+
+    internal void OpenSettings()
+    {
+        if (closing) return;
+        using (var form = new SettingsForm(this))
+        {
+            if (Visible) form.ShowDialog(this);
+            else form.ShowDialog();
+        }
+    }
+
+    private void ToggleWindowFromTray()
+    {
+        if (closing) return;
+        if (Visible && WindowState != FormWindowState.Minimized) Hide();
+        else RestoreWindow();
+    }
+
+    internal string BuildDiagnosticText()
+    {
+        DateTime nextRetry = DateTime.MinValue;
+        try { nextRetry = scanCoordinator.NextAutoScanUtc; } catch { }
+        var ctx = new DiagnosticContext();
+        ctx.Device = registry.Selected;
+        ctx.Settings = settings;
+        ctx.SettingsPath = settingsStore.SettingsPath ?? "";
+        ctx.LogDirectory = AppLog.DirectoryPath ?? "";
+        ctx.NextRetryUtc = nextRetry;
+        ctx.AutoEnabled = chkAuto.Checked;
+        ctx.InFlight = scanCoordinator.InFlight;
+        ctx.NormalFailureStreak = scanCoordinator.NormalFailureStreak;
+        ctx.TimeoutFailureStreak = scanCoordinator.TimeoutFailureStreak;
+        ctx.FastFailureStreak = scanCoordinator.FastFailureStreak;
+        ctx.ListenerActive = listenerManager.ActiveCount;
+        ctx.ListenerRetiring = listenerManager.RetiringCount;
+        ctx.NowLocal = DateTime.Now;
+        return DiagnosticReport.Build(ctx);
+    }
+
+    internal void ShowDetails()
+    {
+        string info = BuildDiagnosticText();
+        using(var dialog=new Form { Text="设备详情",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(440,470),BackColor=BgColor,ForeColor=TxtMain,Font=Font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi })
+        {
+            var box=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Text=info, Dock=DockStyle.Fill,BackColor=CardColor,ForeColor=TxtMain };
             var copy=new Button { Text="复制诊断信息",Dock=DockStyle.Bottom,Height=36 };
             copy.Click+=(s,e)=>{try{Clipboard.SetText(box.Text);copy.Text="已复制";}catch(Exception ex){MessageBox.Show(ex.Message);}};
-            dialog.Controls.Add(box);dialog.Controls.Add(copy);dialog.ShowDialog();
+            dialog.Controls.Add(box);dialog.Controls.Add(copy);dialog.ShowDialog(Visible ? this : null);
         }
     }
 
@@ -1709,7 +1840,7 @@ internal class MainForm : Form
         var card = new RectangleF(0.5f, 0.5f, 368 - 1, 104 - 1);
         using (var path = RoundedRect(card, 14))
         using (var br = new SolidBrush(CardColor))
-            { g.FillPath(br, path); using(var border=new Pen(Color.FromArgb(53,57,66))) g.DrawPath(border,path); }
+            { g.FillPath(br, path); using(var border=new Pen(Theme.Border)) g.DrawPath(border,path); }
 
         var body = new RectangleF(24, 33, 122, 38);
         Color outline = pct >= 0 ? Color.FromArgb(210, 210, 210) : Color.FromArgb(90, 90, 90);
@@ -1786,7 +1917,13 @@ internal class MainForm : Form
 
     private void ApplyScanCompletion(ScanCompletion completion)
     {
-        if (closing || !completion.Succeeded || completion.Stale) return;
+        if (closing) return;
+        if (!completion.Succeeded || completion.Stale)
+        {
+            // 失败/过期结果不更新设备，但刷新重试时间等提示。
+            RenderSelected();
+            return;
+        }
         chargeProbe.Completed(completion.Trigger);
         if (completion.EmptyRetryScheduled)
         {
@@ -1867,9 +2004,10 @@ internal class MainForm : Form
     {
         var d = registry.Selected;
         bool windowOpen = Visible && WindowState == FormWindowState.Normal;
+        int customMs = settings.customRefreshSeconds > 0 ? settings.customRefreshSeconds * 1000 : 0;
         int regular = RefreshPolicy.Choose(windowOpen, d != null, d == null ? -1 : d.Battery,
-            d != null && d.Kind == DeviceStatusKind.Charging, d != null && d.MouseOffline);
-        return d == null ? regular : chargeProbe.Interval(regular, DateTime.UtcNow);
+            d != null && d.Kind == DeviceStatusKind.Charging, d != null && d.MouseOffline, customMs);
+        return d == null || customMs > 0 ? regular : chargeProbe.Interval(regular, DateTime.UtcNow);
     }
 
     private void UpdateAutoIntervalAndReschedule()
@@ -1883,78 +2021,33 @@ internal class MainForm : Form
     private void RenderSelected()
     {
         var d = registry.Selected;
-        if (d == null)
-        {
-            pct = -1; charging = false; full = false;
-            SetTextIfChanged(lblDeviceName, "未检测到鼠标");
-            SetTextIfChanged(lblDeviceSub, "");
-            SetTextIfChanged(lblStatus, "未检测到迈从鼠标（请确认鼠标/接收器已连接）");
-            if (lblStatus.ForeColor != TxtSub) lblStatus.ForeColor = TxtSub;
-            SetTextIfChanged(lblDetail, "若鼠标仅通过蓝牙连接，请改用 2.4G 接收器或有线模式");
-            string noneSig = "<none>|" + pct + "|" + charging + "|" + full;
-            if (noneSig != lastRenderedSignature) { lastRenderedSignature = noneSig; AnimateBattery(); }
-            trayStatus=1;
-            var noIcon = MakeIcon(-1, false, false, trayStatus);
-            if (!ReferenceEquals(tray.Icon, noIcon)) tray.Icon = noIcon;
-            string noText = TrayText.Build("鼠标电量", -1, "未检测到设备");
-            if (tray.Text != noText) tray.Text = noText;
-            return;
-        }
+        DateTime nextRetry = DateTime.MinValue;
+        try { nextRetry = scanCoordinator.NextAutoScanUtc; } catch { }
+        StatusPresentation view = StatusPresenter.Build(d, nextRetry, chkAuto.Checked);
 
-        string name = d.DisplayLabel;
-        SetTextIfChanged(lblDeviceName, name);
-        SetTextIfChanged(lblDeviceSub, d.ConnectionText + "  ·  " + (d.MouseOffline?"离线":d.ReadError?"读取失败":"已连接"));
-        tips.SetToolTip(lblDeviceName,name);
-        pct = d.IsBatteryVisible ? d.Battery : -1;
-        full = d.IsFullForDisplay;
-        charging = d.IsChargingForDisplay;
-
-        string stateText = d.StateText;
-        string statusLine;
-        string trayState;
-        if (d.Kind == DeviceStatusKind.Offline)
-        {
-            statusLine = stateText;
-            trayState = "未连接";
-        }
-        else if (d.Kind == DeviceStatusKind.ReadError)
-        {
-            statusLine = "读取失败";
-            trayState = "读取失败";
-        }
-        else if (d.Kind == DeviceStatusKind.Unknown)
-        {
-            statusLine = "正在检测 · " + d.ConnectionText;
-            trayState = "正在检测";
-        }
-        else
-        {
-            statusLine = stateText + " · " + d.ConnectionText;
-            trayState = statusLine;
-        }
-        SetTextIfChanged(lblStatus, statusLine);
-        Color statusColor = d.Kind == DeviceStatusKind.Charging ? Accent
-            : pct >= 0 && pct <= 20 ? Color.FromArgb(255, 99, 99)
-            : (d.Kind == DeviceStatusKind.Offline || d.Kind == DeviceStatusKind.ReadError || d.Kind == DeviceStatusKind.Unknown) ? TxtSub : TxtMain;
+        SetTextIfChanged(lblDeviceName, view.DeviceName);
+        SetTextIfChanged(lblDeviceSub, view.DeviceSub);
+        tips.SetToolTip(lblDeviceName, view.DeviceName);
+        SetTextIfChanged(lblStatus, view.Status);
+        SetTextIfChanged(lblDetail, view.Detail);
+        SetTextIfChanged(btnRefresh, view.RefreshButtonText);
+        Color statusColor = view.Tone == StatusTone.Accent ? Accent
+            : view.Tone == StatusTone.Alert ? Theme.Alert
+            : view.Tone == StatusTone.Subtle ? TxtSub : TxtMain;
         if (lblStatus.ForeColor != statusColor) lblStatus.ForeColor = statusColor;
 
-        string detail;
-        if (d.Kind == DeviceStatusKind.Offline) detail = d.LastValidBattery >= 0
-            ? "上次有效电量 " + d.LastValidBattery + "% · " + d.LastValidAtUtc.ToLocalTime().ToString("HH:mm:ss") : "";
-        else if (d.Kind == DeviceStatusKind.ReadError) detail = string.IsNullOrEmpty(d.Error) ? "读取失败" : d.Error;
-        else detail = (d.FwRaw != 0 ? "固件 0x" + d.FwRaw.ToString("X8") + " · " : "")
-            + "更新于 " + d.LastUpdatedUtc.ToLocalTime().ToString("HH:mm:ss")
-            + (d.LastSource == "push" ? "（实时上报）" : "");
-        SetTextIfChanged(lblDetail, detail);
+        pct = d != null && d.IsBatteryVisible ? d.Battery : -1;
+        charging = d != null && d.IsChargingForDisplay;
+        full = d != null && d.IsFullForDisplay;
 
-        string trayText = TrayText.Build(name, pct, trayState);
+        string trayText = TrayText.Build(view.TrayDeviceName, pct, view.TrayState);
         if (tray.Text != trayText) tray.Text = trayText;
-        trayStatus=d.ReadError?2:d.MouseOffline?1:0;
+        trayStatus = view.TrayStatus;
         var icon = MakeIcon(pct, charging, full, trayStatus);
         if (!ReferenceEquals(tray.Icon, icon)) tray.Icon = icon;
 
         // 电量、充电、满电、选中设备都没变时，不重复重绘电池面板。
-        string visualSig = d.DeviceId + "|" + name + "|" + pct + "|" + charging + "|" + full + "|" + statusLine;
+        string visualSig = (d == null ? "<none>" : d.DeviceId) + "|" + view.DeviceName + "|" + pct + "|" + charging + "|" + full + "|" + view.Status;
         if (visualSig != lastRenderedSignature)
         {
             lastRenderedSignature = visualSig;
