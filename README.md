@@ -18,9 +18,9 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 
 ### 后台托盘
 
-![BatteryStrings 后台全体托盘实机截图：系统托盘面板第一行最左侧为绿色圆角电池图标，其余为系统与其他常驻程序图标](docs/images/tray-all.png)
+![BatteryStrings 后台托盘实机截图：托盘面板中第一行最左侧为绿色圆角电池图标，同面板内共 6 个托盘图标](docs/images/tray-panel.png)
 
-<p align="center"><sub>后台全体托盘实机截图：BatteryStrings 常驻系统托盘（面板第一行最左侧的绿色电池即本程序）</sub></p>
+<p align="center"><sub>后台托盘实机截图：BatteryStrings 常驻系统托盘（面板第一行最左侧的绿色圆角电池即本程序，同屏 6 个托盘图标）</sub></p>
 
 ![BatteryStrings 后台托盘实机截图：任务栏通知区域显示圆角电池托盘图标，电量 89%，未充电](docs/images/tray-icon.png)
 
