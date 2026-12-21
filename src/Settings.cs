@@ -5,7 +5,7 @@ using System.Text;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
-// 1.2.0-beta.1：统一 JSON 配置。字段名与 settings.json 的 wire format 保持一致。
+// 统一 JSON 配置。字段名与 settings.json 的 wire format 保持一致。
 internal sealed class AppSettings
 {
     public const int CurrentSchemaVersion = 1;
@@ -17,6 +17,9 @@ internal sealed class AppSettings
     public bool realTimeListener = true;
     public NotificationSettings notifications = new NotificationSettings();
     public bool historyEnabled;
+    // 0 = 使用智能刷新间隔；3–3600 秒 = 自定义周期（仍由统一扫描调度器执行）。
+    public int customRefreshSeconds;
+    public string theme = "dark";
     public Dictionary<string, int> notificationState = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
     public void Reset()
@@ -28,7 +31,40 @@ internal sealed class AppSettings
         realTimeListener = true;
         notifications = new NotificationSettings();
         historyEnabled = false;
+        customRefreshSeconds = 0;
+        theme = "dark";
         notificationState = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public AppSettings Clone()
+    {
+        var copy = new AppSettings();
+        copy.ApplyFrom(this);
+        return copy;
+    }
+
+    public void ApplyFrom(AppSettings source)
+    {
+        if (source == null) return;
+        schemaVersion = CurrentSchemaVersion;
+        startupHidden = source.startupHidden;
+        closeToTray = source.closeToTray;
+        smartRefresh = source.smartRefresh;
+        realTimeListener = source.realTimeListener;
+        notifications = new NotificationSettings();
+        if (source.notifications != null)
+        {
+            notifications.low20 = source.notifications.low20;
+            notifications.low10 = source.notifications.low10;
+            notifications.low5 = source.notifications.low5;
+            notifications.fullyCharged = source.notifications.fullyCharged;
+        }
+        historyEnabled = source.historyEnabled;
+        customRefreshSeconds = source.customRefreshSeconds;
+        theme = source.theme;
+        notificationState = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (source.notificationState != null)
+            foreach (var pair in source.notificationState) notificationState[pair.Key] = pair.Value;
     }
 }
 
@@ -165,6 +201,8 @@ internal sealed class AppSettingsStore
         target.realTimeListener = source.realTimeListener;
         target.notifications = source.notifications ?? new NotificationSettings();
         target.historyEnabled = source.historyEnabled;
+        target.customRefreshSeconds = source.customRefreshSeconds;
+        target.theme = source.theme;
         target.notificationState = source.notificationState ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -172,6 +210,9 @@ internal sealed class AppSettingsStore
     {
         value.schemaVersion = AppSettings.CurrentSchemaVersion;
         if (value.notifications == null) value.notifications = new NotificationSettings();
+        if (value.customRefreshSeconds != 0)
+            value.customRefreshSeconds = Math.Max(3, Math.Min(3600, value.customRefreshSeconds));
+        value.theme = string.Equals(value.theme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
         var normalized = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         if (value.notificationState != null)
         {
@@ -186,14 +227,21 @@ internal sealed class AppSettingsStore
 
     public bool Save()
     {
-        lock (sync) { return SaveLocked("save"); }
+        lock (sync)
+        {
+            NormalizeSettings(settings);
+            return SaveLocked("save");
+        }
     }
 
+    // 恢复默认选项，但保留提醒去重标记，避免重置后重复弹出低电量通知。
     public bool ResetDefaults()
     {
         lock (sync)
         {
+            var markers = new Dictionary<string, int>(settings.notificationState, StringComparer.OrdinalIgnoreCase);
             settings.Reset();
+            settings.notificationState = markers;
             return SaveLocked("reset-defaults");
         }
     }

@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrEmpty($OutputDir)) { $OutputDir = Join-Path $Root 'dist' }
 $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw "C# compiler not found: $csc" }
-$sourceNames = @('Diagnostics.cs', 'Settings.cs', 'BatteryNotifications.cs', 'ScanWire.cs', 'ScanCoordinator.cs', 'DeviceRegistry.cs', 'RefreshPolicy.cs', 'Listener.cs', 'TrayText.cs', 'BatteryStrings.cs')
+$sourceNames = @('Diagnostics.cs', 'Settings.cs', 'BatteryNotifications.cs', 'Presentation.cs', 'SettingsForm.cs', 'ScanWire.cs', 'ScanCoordinator.cs', 'DeviceRegistry.cs', 'RefreshPolicy.cs', 'Listener.cs', 'TrayText.cs', 'BatteryStrings.cs')
 $sources = $sourceNames | ForEach-Object { Join-Path (Join-Path $Root 'src') $_ }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 $out = Join-Path $OutputDir 'BatteryStrings.exe'

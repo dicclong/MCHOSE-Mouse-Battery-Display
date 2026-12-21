@@ -114,10 +114,11 @@ namespace BatteryStrings.Tests
                     Assert(loaded.Settings.notificationState["container:a"] == 7, "device state must be case-insensitive");
                     Assert(loaded.ResetDefaults(), "reset defaults save");
                     Assert(loaded.Settings.startupHidden && loaded.Settings.closeToTray && loaded.Settings.smartRefresh &&
-                        loaded.Settings.realTimeListener && loaded.Settings.notifications.low20 &&
-                        loaded.Settings.notifications.low10 && loaded.Settings.notifications.low5 &&
-                        !loaded.Settings.notifications.fullyCharged && !loaded.Settings.historyEnabled &&
-                        loaded.Settings.notificationState.Count == 0, "defaults not restored");
+                        loaded.Settings.realTimeListener && loaded.Settings.customRefreshSeconds == 0 &&
+                        loaded.Settings.notifications.low20 && loaded.Settings.notifications.low10 &&
+                        loaded.Settings.notifications.low5 && !loaded.Settings.notifications.fullyCharged &&
+                        !loaded.Settings.historyEnabled && loaded.Settings.notificationState["container:a"] == 7,
+                        "defaults not restored (notification markers must be preserved to prevent repeat alerts)");
                     Assert(AppSettingsStore.InMemory().Save(), "in-memory settings save should be a no-op success");
                 }
                 finally { AppLog.Configure(null); DeleteTreeBestEffort(dir); }
