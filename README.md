@@ -4,6 +4,12 @@
 
 BatteryStrings 1.1.3 是一个单文件绿色工具（约 150 KB，依赖系统自带的 .NET Framework 4.x），双击即可运行。它通过 HID 直接与鼠标接收器/有线设备通信，不依赖官方驱动，托盘图标实时显示电量，支持磁吸充电实时推送、多设备独立状态、智能刷新与开机自启。
 
+## 界面预览
+
+![BatteryStrings 主窗口：MCHOSE A7 V3 Ultra+，有线连接，电量 89%，未充电](docs/images/main-window.png)
+
+<p align="center"><sub>主窗口实机截图：MCHOSE A7 V3 Ultra+ · 有线连接 · 电量 89% · 未充电</sub></p>
+
 ## 功能特性
 
 - **三套协议支持**：覆盖迈从 MC、E5、LC 三代协议，适配 2.4G 无线、有线与蓝牙连接，可读取电量、充电状态、满电标志、连接模式与固件版本。
