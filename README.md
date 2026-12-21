@@ -16,6 +16,22 @@ BatteryStrings 是一个单文件绿色工具（约 190 KB，依赖系统自带�
 
 ## 界面预览
 
+### 后台托盘
+
+![BatteryStrings 后台全体托盘实机截图：系统托盘面板第一行最左侧为绿色圆角电池图标，其余为系统与其他常驻程序图标](docs/images/tray-all.png)
+
+<p align="center"><sub>后台全体托盘实机截图：BatteryStrings 常驻系统托盘（面板第一行最左侧的绿色电池即本程序）</sub></p>
+
+![BatteryStrings 后台托盘实机截图：任务栏通知区域显示圆角电池托盘图标，电量 89%，未充电](docs/images/tray-icon.png)
+
+<p align="center"><sub>托盘图标特写：悬停高亮 · 电量 89% · 未充电（≥60% 绿色）</sub></p>
+
+![BatteryStrings 托盘图标档位预览：90% / 60% / 45% / 25% / 10% / 3% / 充电 90% / 满电 100%](docs/images/tray-icon-states.png)
+
+<p align="center"><sub>托盘图标档位预览：90% / 60% / 45% / 25% / 10% / 3% / 充电 90% / 满电 100%；充电显示闪电，满电显示对勾，上排深色任务栏、下排浅色任务栏</sub></p>
+
+### 主窗口
+
 ![BatteryStrings 主窗口：MCHOSE A7 V3 Ultra+，有线连接，电量 89%，未充电](docs/images/main-window.png)
 
 <p align="center"><sub>主窗口实机截图：MCHOSE A7 V3 Ultra+ · 有线连接 · 电量 89% · 未充电</sub></p>
