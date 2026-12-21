@@ -12,14 +12,14 @@ using System.Threading;
 [assembly: AssemblyTitle("鼠标电量监测工具")]
 [assembly: AssemblyDescription("鼠标电量监测工具")]
 [assembly: AssemblyProduct("BatteryStrings")]
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
-[assembly: AssemblyInformationalVersion("1.1.3")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0-beta.1")]
 
 internal static class BuildInfo
 {
-    // 阶段 01 稳定性已交付 1.0.2；阶段 02 在相同稳定性基线上增加数据与性能修复，顺延为 1.1.3。
-    public const string Number = "1.1.3";
+    // 1.2.0-beta.1：分级电量通知、统一 JSON 配置、迁移与异常恢复。
+    public const string Number = "1.2.0-beta.1";
     public const string ReleaseDate = "2026-12-21";
 }
 

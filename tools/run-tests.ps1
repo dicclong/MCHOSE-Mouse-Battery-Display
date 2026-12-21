@@ -4,14 +4,14 @@ $csc = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe'
 $artifacts = Join-Path $Root 'artifacts'
 New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
 $srcDir = Join-Path $Root 'src'
-$sourceNames = @('Diagnostics.cs', 'ScanWire.cs', 'ScanCoordinator.cs', 'DeviceRegistry.cs', 'RefreshPolicy.cs', 'Listener.cs', 'TrayText.cs', 'BatteryStrings.cs')
+$sourceNames = @('Diagnostics.cs', 'Settings.cs', 'BatteryNotifications.cs', 'ScanWire.cs', 'ScanCoordinator.cs', 'DeviceRegistry.cs', 'RefreshPolicy.cs', 'Listener.cs', 'TrayText.cs', 'BatteryStrings.cs')
 $sources = $sourceNames | ForEach-Object { Join-Path $srcDir $_ }
-$refs = @('/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll')
+$refs = @('/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll')
 $testExe = Join-Path $artifacts 'Stage01Tests.exe'
 $fakeExe = Join-Path $artifacts 'FakeScanWorker.exe'
 & $csc /nologo /target:exe /optimize+ /platform:anycpu /codepage:65001 /main:BatteryStrings.Tests.TestRunner `
-    "/out:$testExe" @refs '/r:System.Web.Extensions.dll' @sources `
-    (Join-Path $Root 'tests\PipeFixture.cs') (Join-Path $Root 'tests\Stage01TestSupport.cs') (Join-Path $Root 'tests\TestRunner.cs')
+    "/out:$testExe" @refs @sources `
+    (Join-Path $Root 'tests\PipeFixture.cs') (Join-Path $Root 'tests\Stage01TestSupport.cs') (Join-Path $Root 'tests\Beta01Tests.cs') (Join-Path $Root 'tests\TestRunner.cs')
 if ($LASTEXITCODE -ne 0) { throw "Test build failed: $LASTEXITCODE" }
 & $csc /nologo /target:exe /optimize+ /platform:anycpu /codepage:65001 /main:BatteryStrings.Tests.FakeScanWorker `
     "/out:$fakeExe" @refs @sources (Join-Path $Root 'tests\FakeScanWorker.cs')

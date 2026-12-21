@@ -6,7 +6,7 @@ using System.Windows.Forms;
 class VisualCheck {
  [STAThread] static void Main(string[] a){
  Application.EnableVisualStyles();
- var f=new MainForm(false); var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+ var f=new MainForm(false, AppSettingsStore.InMemory()); var flags=BindingFlags.Instance|BindingFlags.NonPublic;
  var c=(ScanCoordinator)typeof(MainForm).GetField("scanCoordinator",flags).GetValue(f);
  c.Pause(); f.Show(); Application.DoEvents();
  var apply=typeof(MainForm).GetMethod("ApplyScanCompletion",flags);

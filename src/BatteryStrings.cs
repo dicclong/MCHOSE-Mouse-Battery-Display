@@ -973,6 +973,9 @@ internal class MainForm : Form
     private readonly ChargeProbe chargeProbe = new ChargeProbe();
     private bool targetedChange;
     private readonly DeviceRegistry registry = new DeviceRegistry();
+    private readonly AppSettingsStore settingsStore;
+    private readonly AppSettings settings;
+    private readonly BatteryNotificationManager notificationManager;
     private int pct = -1;
     private bool charging;
     private bool full;
@@ -995,6 +998,8 @@ internal class MainForm : Form
     private void StartListenersFromRegistry()
     {
         // 只为当前注册表中确认成功的物理设备接口建立监听；每个信号带 DeviceId 和连接代数。
+        // 未启用实时监听时保持扫描调度不变，只不创建 HID 监听。
+        if (!settings.realTimeListener) { listenerManager.Stop(); return; }
         listenerManager.Start(ListenerSelection.ConfirmedStates(registry.OrderedDevices()));
     }
 
@@ -1028,6 +1033,7 @@ internal class MainForm : Form
             bool applied = registry.ApplyPush(signal.DeviceId, signal.Battery, signal.Charging,
                 DateTime.UtcNow, signal.ListenerGeneration);
             if (!applied) return;
+            ProcessNotifications(notificationManager.EvaluateDevice(prior));
             if (string.Equals(registry.SelectedDeviceId, signal.DeviceId, StringComparison.OrdinalIgnoreCase))
                 RenderSelected();
             if (!transition && !batteryChanged && signal.Battery.HasValue) return;
@@ -1062,9 +1068,14 @@ internal class MainForm : Form
         return new Font(FontFamily.GenericSansSerif, size, style);
     }
 
-    public MainForm(bool startHidden)
+    public MainForm(bool startHidden) : this(startHidden, AppSettingsStore.LoadDefault()) { }
+
+    internal MainForm(bool startHidden, AppSettingsStore appSettingsStore)
     {
         this.startHidden = startHidden;
+        settingsStore = appSettingsStore ?? AppSettingsStore.InMemory();
+        settings = settingsStore.Settings;
+        notificationManager = new BatteryNotificationManager(settings);
         listenerManager = new DeviceListenerManager(OnListenerSignal);
         scanCoordinator = new ScanCoordinator(new ProcessScanExecutor(Application.ExecutablePath, scanTimings),
             scanTimings, OnScanCompleted, delegate { return listenerManager.ActiveCount; });
@@ -1142,7 +1153,7 @@ internal class MainForm : Form
         Controls.Add(btnRefresh);
 
         chkAuto.Text = "智能自动刷新";
-        chkAuto.Checked = true;
+        chkAuto.Checked = settings.smartRefresh;
         chkAuto.AutoSize = true;
         chkAuto.Location = new Point(24, 258);
         chkAuto.ForeColor = TxtSub;
@@ -1157,7 +1168,7 @@ internal class MainForm : Form
         btnDetails.Click += (s,e) => ShowDetails();
         Controls.Add(btnDetails);
 
-        resident = ReadResident();
+        resident = settings.closeToTray;
         tray.ContextMenuStrip = new ContextMenuStrip();
         startupItem.Checked = StartupEnabled();
         startupItem.Click += (s,e) => ToggleStartup();
@@ -1177,6 +1188,7 @@ internal class MainForm : Form
             if (t>=1) animation.Stop();
         };
         tray.DoubleClick += (s, e) => RestoreWindow();
+        tray.BalloonTipClicked += (s, e) => RestoreWindow();
         tray.Visible = true;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
@@ -1433,28 +1445,26 @@ internal class MainForm : Form
         AppLog.Write("app_resources_released", "resources", ResourceCounts.Capture());
     }
 
-    private static bool ReadResident()
-    {
-        try { using (var k=Registry.CurrentUser.OpenSubKey(@"Software\BatteryStrings"))
-            return k==null || Convert.ToInt32(k.GetValue("ResidentTray",1))!=0; }
-        catch { return true; }
-    }
-
     private void ToggleResident()
     {
-        bool next=!resident;
-        try { using(var k=Registry.CurrentUser.CreateSubKey(@"Software\BatteryStrings"))
-            k.SetValue("ResidentTray",next?1:0,RegistryValueKind.DWord);
-            resident=next; residentItem.Checked=resident; }
-        catch(Exception ex) { MessageBox.Show(ex.Message,"无法保存托盘设置"); }
+        bool next = !resident;
+        settings.closeToTray = next;
+        if (!settingsStore.Save())
+        {
+            settings.closeToTray = resident;
+            MessageBox.Show(settingsStore.LastError, "无法保存托盘设置");
+            return;
+        }
+        resident = next;
+        residentItem.Checked = resident;
     }
 
-    private static string StartupCommand()
+    private string StartupCommand()
     {
-        return "\""+Application.ExecutablePath+"\" --tray";
+        return "\"" + Application.ExecutablePath + "\"" + (settings.startupHidden ? " --tray" : "");
     }
 
-    private static bool StartupEnabled()
+    private bool StartupEnabled()
     {
         try { using(var k=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
             return k!=null && string.Equals(k.GetValue("BatteryStrings") as string,StartupCommand(),StringComparison.OrdinalIgnoreCase); }
@@ -1722,6 +1732,32 @@ internal class MainForm : Form
         }
     }
 
+    private void ProcessNotifications(BatteryNotificationBatch batch)
+    {
+        if (batch == null) return;
+        // 先持久化再显示，避免通知已弹出但状态尚未落盘；保存失败会留下诊断记录。
+        if (batch.StateChanged && !settingsStore.Save())
+            AppLog.Error("notification_state_save_failed", "fingerprint", "notification-state-save",
+                "message", settingsStore.LastError);
+        foreach (BatteryNotification notification in batch.Notifications)
+        {
+            try
+            {
+                ToolTipIcon icon = notification.Level == BatteryNotificationLevel.Low5 ? ToolTipIcon.Error
+                    : notification.Level == BatteryNotificationLevel.Low10 ? ToolTipIcon.Warning : ToolTipIcon.Info;
+                tray.ShowBalloonTip(8000, notification.Title, notification.Text, icon);
+                AppLog.Write("battery_notification", "deviceId", notification.DeviceId,
+                    "level", notification.Level.ToString(), "battery", notification.Battery);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("battery_notification_failed", "fingerprint", ex.GetType().FullName,
+                    "exceptionType", ex.GetType().FullName, "exceptionMessage", ex.Message,
+                    "deviceId", notification.DeviceId, "level", notification.Level.ToString());
+            }
+        }
+    }
+
     private void RequestScan(string trigger, bool priority, bool forceFull)
     {
         if (closing) return;
@@ -1731,6 +1767,8 @@ internal class MainForm : Form
     private void OnAutoCheckedChanged(object sender, EventArgs e)
     {
         if (closing) return;
+        settings.smartRefresh = chkAuto.Checked;
+        settingsStore.Save();
         if (!chkAuto.Checked) chargeProbe.Stop();
         scanCoordinator.SetAutoEnabled(chkAuto.Checked && !suspended);
         UpdateAutoIntervalAndReschedule();
@@ -1760,6 +1798,7 @@ internal class MainForm : Form
         }
         var report = registry.ApplyScan(completion.Results, completion.Attempts, completion.FullScan,
             completion.ScanId, completion.ScanStartedUtc, DateTime.UtcNow);
+        ProcessNotifications(notificationManager.Evaluate(registry.OrderedDevices()));
         scanCoordinator.SetKnownTargets(registry.KnownScanInterfaces());
         StartListenersFromRegistry();
         if (report.ListChanged || report.SelectionChanged) RebuildDeviceCombo();
