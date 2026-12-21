@@ -1,0 +1,11 @@
+/artifacts/
+/stages/
+/sim/
+/ROUND1_ACCEPTANCE.md
+/ROUND2_ACCEPTANCE.md
+/tools/extract_pdf.py
+/tools/IconTool.cs
+/tools/replace_*.py
+*.log
+*.user
+*.pdb
