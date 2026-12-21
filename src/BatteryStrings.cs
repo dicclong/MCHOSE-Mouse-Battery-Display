@@ -976,6 +976,8 @@ internal class MainForm : Form
     private readonly AppSettingsStore settingsStore;
     private readonly AppSettings settings;
     private readonly BatteryNotificationManager notificationManager;
+    private readonly BatteryHistoryStore historyStore;
+    private readonly BatteryHistoryRecorder historyRecorder;
     private int pct = -1;
     private bool charging;
     private bool full;
@@ -1034,6 +1036,7 @@ internal class MainForm : Form
                 DateTime.UtcNow, signal.ListenerGeneration);
             if (!applied) return;
             ProcessNotifications(notificationManager.EvaluateDevice(prior));
+            RecordHistory(registry.OrderedDevices());
             if (string.Equals(registry.SelectedDeviceId, signal.DeviceId, StringComparison.OrdinalIgnoreCase))
                 RenderSelected();
             if (!transition && !batteryChanged && signal.Battery.HasValue) return;
@@ -1077,6 +1080,10 @@ internal class MainForm : Form
         settings = settingsStore.Settings;
         Theme.Apply(settings.theme);
         notificationManager = new BatteryNotificationManager(settings);
+        string historyPath = settingsStore.IsInMemory || string.IsNullOrEmpty(settingsStore.SettingsPath)
+            ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsStore.SettingsPath), "history.json");
+        historyStore = string.IsNullOrEmpty(historyPath) ? BatteryHistoryStore.InMemory() : BatteryHistoryStore.Load(historyPath);
+        historyRecorder = new BatteryHistoryRecorder(historyStore);
         listenerManager = new DeviceListenerManager(OnListenerSignal);
         scanCoordinator = new ScanCoordinator(new ProcessScanExecutor(Application.ExecutablePath, scanTimings),
             scanTimings, OnScanCompleted, delegate { return listenerManager.ActiveCount; });
@@ -1611,6 +1618,7 @@ internal class MainForm : Form
         ctx.FastFailureStreak = scanCoordinator.FastFailureStreak;
         ctx.ListenerActive = listenerManager.ActiveCount;
         ctx.ListenerRetiring = listenerManager.RetiringCount;
+        ctx.HistoryEntryCount = historyStore.Count;
         ctx.NowLocal = DateTime.Now;
         return DiagnosticReport.Build(ctx);
     }
@@ -1863,6 +1871,51 @@ internal class MainForm : Form
         }
     }
 
+    private void RecordHistory(IEnumerable<DeviceState> devices)
+    {
+        if (!settings.historyEnabled || devices == null) return;
+        DateTime now = DateTime.UtcNow;
+        try
+        {
+            foreach (DeviceState d in devices)
+            {
+                if (historyRecorder.Observe(d, now))
+                    AppLog.Write("history_recorded", "deviceId", d.DeviceId, "battery", d.Battery, "kind", d.Kind.ToString());
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("history_record_failed", "fingerprint", ex.GetType().FullName,
+                "exceptionType", ex.GetType().FullName, "exceptionMessage", ex.Message);
+        }
+    }
+
+    internal List<BatteryHistoryEntry> HistoryEntriesSnapshot()
+    {
+        return historyStore.Snapshot();
+    }
+
+    internal string HistorySelectedDeviceId()
+    {
+        return registry.SelectedDeviceId;
+    }
+
+    internal int HistoryCurrentBattery(string deviceId)
+    {
+        DeviceState d = registry.Find(deviceId);
+        return d != null && d.IsBatteryVisible ? d.Battery : -1;
+    }
+
+    internal void ShowHistory()
+    {
+        if (closing) return;
+        using (var form = new HistoryForm(this))
+        {
+            if (Visible) form.ShowDialog(this);
+            else form.ShowDialog();
+        }
+    }
+
     private void ProcessNotifications(BatteryNotificationBatch batch)
     {
         if (batch == null) return;
@@ -1936,6 +1989,7 @@ internal class MainForm : Form
         var report = registry.ApplyScan(completion.Results, completion.Attempts, completion.FullScan,
             completion.ScanId, completion.ScanStartedUtc, DateTime.UtcNow);
         ProcessNotifications(notificationManager.Evaluate(registry.OrderedDevices()));
+        RecordHistory(registry.OrderedDevices());
         scanCoordinator.SetKnownTargets(registry.KnownScanInterfaces());
         StartListenersFromRegistry();
         if (report.ListChanged || report.SelectionChanged) RebuildDeviceCombo();
