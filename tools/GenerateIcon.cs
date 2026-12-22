@@ -1,43 +1,102 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Collections.Generic;
-class IconArt {
- static GraphicsPath Round(RectangleF b,float r) {
- var p=new GraphicsPath();float d=r*2;
- p.AddArc(b.X,b.Y,d,d,180,90);p.AddArc(b.Right-d,b.Y,d,d,270,90);
- p.AddArc(b.Right-d,b.Bottom-d,d,d,0,90);p.AddArc(b.X,b.Bottom-d,d,d,90,90);p.CloseFigure();return p;
- }
- static Bitmap Paint(int size){
- var b=new Bitmap(size,size,PixelFormat.Format32bppArgb);
- using(var g=Graphics.FromImage(b)){
- g.ScaleTransform(size/256f,size/256f);g.Clear(Color.Transparent);g.SmoothingMode=SmoothingMode.AntiAlias;
- using(var p=Round(new RectangleF(4,4,248,248),49))
- using(var brush=new LinearGradientBrush(new PointF(0,0),new PointF(256,256),Color.FromArgb(37,50,70),Color.FromArgb(16,24,39)))g.FillPath(brush,p);
- using(var shadow=Round(new RectangleF(47,38,162,190),76))
- using(var brush=new SolidBrush(Color.FromArgb(75,0,0,0)))g.FillPath(brush,shadow);
- using(var p=Round(new RectangleF(43,28,170,194),80)){
- using(var brush=new LinearGradientBrush(new PointF(43,28),new PointF(213,222),Color.FromArgb(248,250,252),Color.FromArgb(171,185,202)))g.FillPath(brush,p);
- g.SetClip(p);
- using(var brush=new LinearGradientBrush(new PointF(43,126),new PointF(213,222),Color.FromArgb(134,239,172),Color.FromArgb(21,128,61)))g.FillRectangle(brush,43,132,170,90);
- using(var pen=new Pen(Color.FromArgb(74,95,115),size<=32?9f:5f)){g.DrawLine(pen,128,28,128,92);g.DrawLine(pen,43,116,213,116);}
- g.ResetClip();
- using(var pen=new Pen(Color.FromArgb(216,229,239),size<=32?6:3))g.DrawPath(pen,p);
- }
- using(var p=Round(new RectangleF(114,46,28,59),14))using(var brush=new SolidBrush(Color.FromArgb(39,53,70)))g.FillPath(brush,p);
- using(var pen=new Pen(Color.FromArgb(151,164,182),size<=32?5:3))g.DrawLine(pen,128,58,128,80);
- if(size>=40){using(var p=Round(new RectangleF(77,159,102,32),8))using(var pen=new Pen(Color.FromArgb(220,255,232),4))g.DrawPath(pen,p);
- using(var brush=new SolidBrush(Color.FromArgb(235,255,239)))g.FillRectangle(brush,85,167,70,16);
- using(var brush=new SolidBrush(Color.FromArgb(220,255,232)))g.FillRectangle(brush,180,169,6,12);}
- }return b;
- }
- static void Main(string[] args){
- int[] sizes={16,20,24,32,40,48,64,96,128,256};var data=new List<byte[]>();
- foreach(int s in sizes)using(var b=Paint(s))using(var m=new MemoryStream()){b.Save(m,ImageFormat.Png);data.Add(m.ToArray());if(s==256)b.Save(args[1],ImageFormat.Png);}
- using(var f=new BinaryWriter(File.Create(args[0]))){f.Write((ushort)0);f.Write((ushort)1);f.Write((ushort)sizes.Length);int offset=6+16*sizes.Length;
- for(int i=0;i<sizes.Length;i++){byte s=(byte)(sizes[i]%256);f.Write(s);f.Write(s);f.Write((byte)0);f.Write((byte)0);f.Write((ushort)1);f.Write((ushort)32);f.Write(data[i].Length);f.Write(offset);offset+=data[i].Length;}
- foreach(var a in data)f.Write(a);}
- }
+
+internal static class IconArt
+{
+    private static readonly int[] Sizes = { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 };
+
+    private static Bitmap Resize(Image source, int size)
+    {
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        using (var attributes = new ImageAttributes())
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.CompositingMode = CompositingMode.SourceCopy;
+            graphics.CompositingQuality = CompositingQuality.HighQuality;
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            attributes.SetWrapMode(WrapMode.TileFlipXY);
+            graphics.DrawImage(source, new Rectangle(0, 0, size, size),
+                0, 0, source.Width, source.Height, GraphicsUnit.Pixel, attributes);
+        }
+        // Suppress stray translucent pixels beyond the approved tile's rounded boundary.
+        // Use distance in a 256-unit reference canvas so the mask scales with every ICO entry.
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                double px = (x + 0.5) * 256.0 / size;
+                double py = (y + 0.5) * 256.0 / size;
+                double dx = Math.Max(Math.Abs(px - 128) - 48, 0);
+                double dy = Math.Max(Math.Abs(py - 128) - 48, 0);
+                double distance = Math.Sqrt(dx * dx + dy * dy) - 72;
+                double opacity = Math.Max(0, Math.Min(1, 0.5 - distance * size / 256.0));
+                Color pixel = bitmap.GetPixel(x, y);
+                int alpha = (int)Math.Round(pixel.A * opacity);
+                if (alpha != pixel.A)
+                    bitmap.SetPixel(x, y, Color.FromArgb(alpha, pixel.R, pixel.G, pixel.B));
+            }
+        }
+
+        return bitmap;
+    }
+
+    private static int Main(string[] args)
+    {
+        if (args.Length < 2 || args.Length > 3)
+        {
+            Console.Error.WriteLine("Usage: GenerateIcon.exe source.png output.ico [preview.png]");
+            return 1;
+        }
+
+        var images = new List<byte[]>();
+        using (var source = Image.FromFile(args[0]))
+        {
+            if (source.Width != source.Height)
+                throw new ArgumentException("The approved icon image must be square.");
+
+            foreach (int size in Sizes)
+            {
+                using (var bitmap = Resize(source, size))
+                using (var memory = new MemoryStream())
+                {
+                    bitmap.Save(memory, ImageFormat.Png);
+                    images.Add(memory.ToArray());
+                    if (size == 256 && args.Length == 3)
+                        bitmap.Save(args[2], ImageFormat.Png);
+                }
+            }
+        }
+
+        using (var writer = new BinaryWriter(File.Create(args[1])))
+        {
+            writer.Write((ushort)0);
+            writer.Write((ushort)1);
+            writer.Write((ushort)Sizes.Length);
+            int offset = 6 + 16 * Sizes.Length;
+            for (int i = 0; i < Sizes.Length; i++)
+            {
+                byte size = (byte)(Sizes[i] % 256);
+                writer.Write(size);
+                writer.Write(size);
+                writer.Write((byte)0);
+                writer.Write((byte)0);
+                writer.Write((ushort)1);
+                writer.Write((ushort)32);
+                writer.Write(images[i].Length);
+                writer.Write(offset);
+                offset += images[i].Length;
+            }
+
+            foreach (byte[] image in images)
+                writer.Write(image);
+        }
+
+        return 0;
+    }
 }
