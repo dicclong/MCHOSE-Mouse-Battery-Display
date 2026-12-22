@@ -36,9 +36,30 @@ BatteryStrings 是一个单文件绿色工具（约 236 KB，依赖系统自带�
 
 ### 主窗口
 
-![BatteryStrings 主窗口：MCHOSE A7 V3 Ultra+，有线连接，电量 89%，未充电](docs/images/main-window.png)
+![BatteryStrings 1.2.1 主窗口：新应用图标，MCHOSE A7 V3 Ultra+，有线连接，电量 84%，未充电](docs/images/main-window.png)
 
-<p align="center"><sub>主窗口实机截图：MCHOSE A7 V3 Ultra+ · 有线连接 · 电量 89% · 未充电（按需打开，关闭后继续常驻托盘）</sub></p>
+<p align="center"><sub>1.2.1 主窗口实机截图：新版瓷白鼠标应用图标 · MCHOSE A7 V3 Ultra+ · 有线连接 · 电量 84% · 未充电</sub></p>
+
+
+### 设置与分级电量提醒
+
+<p align="center"><img src="docs/images/settings-window.png" width="420" alt="1.2.1 设置界面：常规、分级通知、实时监听和电量历史"></p>
+
+可分别控制 20%、10%、5% 电量提醒，充满提醒可选；每个物理设备独立记录提醒状态，充电回升后重新触发资格。设置也提供开机自启、启动隐藏、常驻托盘、智能刷新和历史记录开关。
+
+### 高级选项与设备诊断
+
+<p align="center"><img src="docs/images/settings-advanced.png" width="420" alt="高级设置：自定义刷新周期、主题、设备详情、日志和复制诊断"></p>
+
+<p align="center"><img src="docs/images/device-details.png" width="400" alt="1.2.1 真实设备详情：协议、状态、扫描、监听和配置"></p>
+
+高级选项支持自定义刷新周期（3–3600 秒）、深浅主题、日志目录和一键复制诊断。设备详情为 1.2.1 实机读取后的截图。
+
+### 电量历史与续航统计
+
+<p align="center"><img src="docs/images/history-window.png" width="500" alt="七日电量历史窗口：曲线、上次充满、使用时长、日均耗电和续航估算"></p>
+
+> 图中的历史记录为独立的演示数据，展示实际软件的曲线、统计及估算界面。真实历史默认关闭，由用户选择是否开启。
 
 ## 功能特性
 
@@ -71,7 +92,7 @@ BatteryStrings 是一个单文件绿色工具（约 236 KB，依赖系统自带�
 
 ## 快速开始
 
-1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（当前 `1.2.1` 正式版，见 [v1.2.1](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/tree/v1.2.1)），或按下方步骤从源码构建。
+1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（当前 `1.2.1` 正式版，见 [Releases · v1.2.1](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.2.1)），或按下方步骤从源码构建。
 2. 双击运行，程序出现在系统托盘并自动检测鼠标。
 3. 单击托盘图标切换主窗口显示 / 隐藏，双击打开主窗口，右键打开托盘菜单。
 
