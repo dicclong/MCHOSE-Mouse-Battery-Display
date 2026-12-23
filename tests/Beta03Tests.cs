@@ -563,6 +563,142 @@ namespace BatteryStrings.Tests
                     DeleteTreeBestEffort(dir);
                 }
             });
+
+            run("beta3 hidden startup scan refresh keeps window full-size and tray click restores complete layout", delegate
+            {
+                string dir = NewTempDir("hidden-startup-restore");
+                AppLog.Configure(Path.Combine(dir, "logs"));
+                MainForm form = null;
+                try
+                {
+                    var store = AppSettingsStore.Load(Path.Combine(dir, "settings.json"), null);
+                    store.Settings.smartRefresh = false;
+                    store.Settings.realTimeListener = false;
+                    store.Save();
+                    form = new MainForm(true, store);
+                    form.StartupEnabledProvider = delegate { return false; };
+                    form.StartupRegistrationWriter = delegate(bool enabled, bool hidden) { return true; };
+                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    typeof(MainForm).GetField("suspended", flags).SetValue(form, true);
+                    var toggle = typeof(MainForm).GetMethod("ToggleWindowFromTray", flags);
+                    var apply = typeof(MainForm).GetMethod("ApplyScanCompletion", flags);
+                    var panel = (Control)typeof(MainForm).GetField("batteryPanel", flags).GetValue(form);
+                    var btn = (Control)typeof(MainForm).GetField("btnRefresh", flags).GetValue(form);
+
+                    form.Show();
+                    Application.DoEvents();
+                    Assert(!form.Visible, "hidden startup must stay hidden in tray");
+                    Assert(form.WindowState == FormWindowState.Normal, "hidden startup must not stay minimized");
+                    Assert(form.ClientSize.Width >= 400 && form.ClientSize.Height >= 280, "hidden startup client size collapsed: " + form.ClientSize);
+
+                    var completion = new ScanCompletion { ScanId = 1, Succeeded = true, FullScan = true, ScanStartedUtc = DateTime.UtcNow.AddSeconds(-1) };
+                    completion.Results.Add(new BatteryResult
+                    {
+                        Ok = true, DeviceId = "dev:A", Product = "Mouse A", Protocol = "MC", Battery = 80,
+                        ChargeStatus = 0, ConnectMode = 1, Vid = 0x3837, Pid = 0x1018,
+                        Path = Path.Combine(dir, "a"), InputLen = 64, OutputLen = 64, FeatureLen = 64, UsagePage = 0xFF01
+                    });
+                    completion.Results.Add(new BatteryResult
+                    {
+                        Ok = true, DeviceId = "dev:B", Product = "Mouse B", Protocol = "MC", Battery = 40,
+                        ChargeStatus = 0, ConnectMode = 1, Vid = 0x3837, Pid = 0x1019,
+                        Path = Path.Combine(dir, "b"), InputLen = 64, OutputLen = 64, FeatureLen = 64, UsagePage = 0xFF01
+                    });
+                    apply.Invoke(form, new object[] { completion });
+                    Application.DoEvents();
+                    Assert(!form.Visible, "scan refresh must not show hidden startup window");
+                    Assert(form.ClientSize.Width >= 400 && form.ClientSize.Height >= 320, "layout while hidden collapsed window size: " + form.ClientSize);
+                    Assert(panel.Width >= 360 && btn.Width >= 110, "layout while hidden collapsed controls: panel=" + panel.Bounds + " btn=" + btn.Bounds);
+
+                    IntPtr handleBefore = form.Handle;
+                    toggle.Invoke(form, null);
+                    Application.DoEvents();
+                    Assert(form.Visible && form.WindowState == FormWindowState.Normal, "tray click must restore a normal window");
+                    Assert(form.Handle == handleBefore, "restoring window must not recreate handle");
+                    Assert(form.ClientSize.Width >= 400 && form.ClientSize.Height >= 320, "restored client size unusable: " + form.ClientSize);
+                    Assert(panel.Width >= 360 && btn.Right <= form.ClientSize.Width && btn.Bottom <= form.ClientSize.Height,
+                        "restored controls outside window: panel=" + panel.Bounds + " btn=" + btn.Bounds + " client=" + form.ClientSize);
+
+                    typeof(MainForm).GetMethod("OnFormClosing", flags, null, new[] { typeof(object), typeof(FormClosingEventArgs) }, null)
+                        .Invoke(form, new object[] { form, new FormClosingEventArgs(CloseReason.UserClosing, false) });
+                    form.Dispose();
+                    form = null;
+                }
+                finally
+                {
+                    if (form != null) { try { form.Dispose(); } catch { } }
+                    AppLog.Configure(null);
+                    DeleteTreeBestEffort(dir);
+                }
+            });
+
+            run("beta3 layout while minimized and tray restore keeps full window and stable handle", delegate
+            {
+                string dir = NewTempDir("minimize-restore");
+                AppLog.Configure(Path.Combine(dir, "logs"));
+                MainForm form = null;
+                try
+                {
+                    var store = AppSettingsStore.Load(Path.Combine(dir, "settings.json"), null);
+                    store.Settings.smartRefresh = false;
+                    store.Settings.realTimeListener = false;
+                    store.Save();
+                    form = new MainForm(false, store);
+                    form.StartupEnabledProvider = delegate { return false; };
+                    form.StartupRegistrationWriter = delegate(bool enabled, bool hidden) { return true; };
+                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    typeof(MainForm).GetField("suspended", flags).SetValue(form, true);
+                    var toggle = typeof(MainForm).GetMethod("ToggleWindowFromTray", flags);
+                    var apply = typeof(MainForm).GetMethod("ApplyScanCompletion", flags);
+                    var panel = (Control)typeof(MainForm).GetField("batteryPanel", flags).GetValue(form);
+                    var btn = (Control)typeof(MainForm).GetField("btnRefresh", flags).GetValue(form);
+
+                    form.Show();
+                    Application.DoEvents();
+                    IntPtr handleBefore = form.Handle;
+                    form.WindowState = FormWindowState.Minimized;
+                    Application.DoEvents();
+                    Assert(!form.Visible && form.WindowState == FormWindowState.Minimized, "minimize should hide to tray");
+
+                    var completion = new ScanCompletion { ScanId = 1, Succeeded = true, FullScan = true, ScanStartedUtc = DateTime.UtcNow.AddSeconds(-1) };
+                    completion.Results.Add(new BatteryResult
+                    {
+                        Ok = true, DeviceId = "dev:A", Product = "Mouse A", Protocol = "MC", Battery = 80,
+                        ChargeStatus = 0, ConnectMode = 1, Vid = 0x3837, Pid = 0x1018,
+                        Path = Path.Combine(dir, "a"), InputLen = 64, OutputLen = 64, FeatureLen = 64, UsagePage = 0xFF01
+                    });
+                    completion.Results.Add(new BatteryResult
+                    {
+                        Ok = true, DeviceId = "dev:B", Product = "Mouse B", Protocol = "MC", Battery = 40,
+                        ChargeStatus = 0, ConnectMode = 1, Vid = 0x3837, Pid = 0x1019,
+                        Path = Path.Combine(dir, "b"), InputLen = 64, OutputLen = 64, FeatureLen = 64, UsagePage = 0xFF01
+                    });
+                    apply.Invoke(form, new object[] { completion });
+                    Application.DoEvents();
+                    Assert(!form.Visible, "scan refresh must not show minimized window");
+                    Assert(form.ClientSize.Width >= 400 && form.ClientSize.Height >= 320, "layout while minimized collapsed window: " + form.ClientSize);
+                    Assert(panel.Width >= 360 && btn.Width >= 110, "layout while minimized collapsed controls: panel=" + panel.Bounds + " btn=" + btn.Bounds);
+
+                    toggle.Invoke(form, null);
+                    Application.DoEvents();
+                    Assert(form.Visible && form.WindowState == FormWindowState.Normal, "tray click must restore minimized window");
+                    Assert(form.Handle == handleBefore, "restoring minimized window must not recreate handle");
+                    Assert(form.ClientSize.Width >= 400 && form.ClientSize.Height >= 320, "restored minimized window size unusable: " + form.ClientSize);
+                    Assert(panel.Width >= 360 && btn.Right <= form.ClientSize.Width && btn.Bottom <= form.ClientSize.Height,
+                        "restored minimized controls outside window: panel=" + panel.Bounds + " btn=" + btn.Bounds + " client=" + form.ClientSize);
+
+                    typeof(MainForm).GetMethod("OnFormClosing", flags, null, new[] { typeof(object), typeof(FormClosingEventArgs) }, null)
+                        .Invoke(form, new object[] { form, new FormClosingEventArgs(CloseReason.UserClosing, false) });
+                    form.Dispose();
+                    form = null;
+                }
+                finally
+                {
+                    if (form != null) { try { form.Dispose(); } catch { } }
+                    AppLog.Configure(null);
+                    DeleteTreeBestEffort(dir);
+                }
+            });
         }
     }
 }

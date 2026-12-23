@@ -164,7 +164,7 @@ namespace BatteryStrings.Tests
             Run("build number is present and exposed by assembly metadata", delegate
             {
                 Assert(!string.IsNullOrEmpty(BuildInfo.Number), "BuildInfo.Number is empty");
-                Assert(BuildInfo.Number == "1.2.1", "unexpected build number: " + BuildInfo.Number);
+                Assert(BuildInfo.Number == "1.2.2", "unexpected build number: " + BuildInfo.Number);
                 var asm = typeof(BuildInfo).Assembly;
                 var info = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
                     asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));

@@ -992,6 +992,8 @@ internal class MainForm : Form
     private bool suspended;
     private volatile bool closing;
     private bool updatingCombo;
+    private bool pendingStartupHide;
+    private bool restoringWindow;
     private string lastComboSignature = "";
     private string lastRenderedSignature = "";
 
@@ -1210,18 +1212,20 @@ internal class MainForm : Form
 
         Load += (s, e) =>
         {
-            if (startHidden)
-            {
-                WindowState = FormWindowState.Minimized;
-                ShowInTaskbar = false;
-                Hide();
-            }
+            // 开机自启（--tray）：Load 内直接 Hide() 会被随后的首次显示覆盖，改为首次显示完成后再隐藏。
+            if (startHidden) pendingStartupHide = true;
             UpdateAutoIntervalAndReschedule();
             if (!suspended) RequestScan("startup", true, true);
         };
+        Shown += (s, e) =>
+        {
+            if (!pendingStartupHide) return;
+            pendingStartupHide = false;
+            Hide();
+        };
         Resize += delegate(object s, EventArgs e)
         {
-            if (WindowState == FormWindowState.Minimized) Hide();
+            if (!restoringWindow && WindowState == FormWindowState.Minimized) Hide();
             UpdateAutoIntervalAndReschedule();
         };
         VisibleChanged += (s, e) => { if (!Visible) { animation.Stop(); shownPercent=pct; } UpdateAutoIntervalAndReschedule(); };
@@ -1430,7 +1434,7 @@ internal class MainForm : Form
         if (closing) return;
         if (e.CloseReason == CloseReason.UserClosing && resident && !exitRequested && Visible)
         {
-            e.Cancel = true; Hide(); ShowInTaskbar = false; return;
+            e.Cancel = true; Hide(); return;
         }
         closing = true;
         animation.Stop(); animation.Dispose(); tips.Dispose();
@@ -1597,7 +1601,10 @@ internal class MainForm : Form
     private void ToggleWindowFromTray()
     {
         if (closing) return;
-        if (Visible && WindowState != FormWindowState.Minimized) Hide();
+        float scale = LayoutScale();
+        bool usable = Visible && WindowState != FormWindowState.Minimized &&
+            ClientSize.Width >= (int)(380 * scale) && ClientSize.Height >= (int)(250 * scale);
+        if (usable) Hide();
         else RestoreWindow();
     }
 
@@ -1635,10 +1642,25 @@ internal class MainForm : Form
         }
     }
 
+    private float LayoutScale()
+    {
+        // 正常显示时以实际客户区宽度换算缩放（兼容 100% / 125% / 150% 布局）。
+        // 最小化或隐藏时 ClientSize 会变成 0，此时退回系统 DPI，避免按 0 缩放把窗口折叠成最小尺寸。
+        int width = ClientSize.Width;
+        if (width >= 200) return width / 416f;
+        try
+        {
+            int dpi = DeviceDpi;
+            if (dpi > 0) return dpi / 96f;
+        }
+        catch { }
+        return 1f;
+    }
+
     private void LayoutDevice(bool multi)
     {
-        float scale=ClientSize.Width/416f;
-        int shift=multi?32:0;
+        float scale = LayoutScale();
+        int shift = multi ? 32 : 0;
         Action<Control,int,int,int,int> bounds=(c,x,y,w,h)=>c.SetBounds((int)(x*scale),(int)(y*scale),(int)(w*scale),(int)(h*scale));
         bounds(batteryPanel,24,76+shift,368,104);
         bounds(lblStatus,24,188+shift,368,24);
@@ -1646,7 +1668,8 @@ internal class MainForm : Form
         bounds(btnRefresh,276,212+shift,116,34);
         bounds(chkAuto,24,258+shift,220,24);
         bounds(btnDetails,276,252+shift,116,30);
-        ClientSize=new Size(ClientSize.Width,(int)((292+shift)*scale));
+        Size target = new Size((int)Math.Round(416 * scale), (int)Math.Round((292 + shift) * scale));
+        if (ClientSize != target) ClientSize = target;
     }
 
     private void AnimateBattery()
@@ -1658,12 +1681,35 @@ internal class MainForm : Form
 
     private void RestoreWindow()
     {
-        ShowInTaskbar = true;
-        Show();
-        WindowState = FormWindowState.Normal;
-        Activate();
+        if (closing) return;
+        restoringWindow = true;
+        try
+        {
+            // 先退出最小化再显示，避免隐藏状态下的最小化窗口触发 Resize → Hide 而无法显示。
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (!Visible) Show();
+            WindowState = FormWindowState.Normal;
+            // 最小化/隐藏期间布局可能无法落到还原后的窗口上（或已被折叠），恢复时统一按当前 DPI 与设备数量重套布局。
+            LayoutDevice(registry.Count > 1);
+            EnsureWindowVisibleOnScreen();
+            Activate();
+        }
+        finally { restoringWindow = false; }
         if (chkAuto.Checked && !suspended && !scanCoordinator.InFlight)
             RequestScan("window-open", false, false);
+    }
+
+    private void EnsureWindowVisibleOnScreen()
+    {
+        try
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            var title = new Rectangle(Left, Top, Math.Max(120, Width), Math.Min(48, Height));
+            if (area.IntersectsWith(title)) return;
+            Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
+            Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        }
+        catch { }
     }
 
     // 仿 Win11 原生电量图标: 圆角电池框 + 右侧电极 + 按电量填充, 充电时画闪电

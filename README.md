@@ -6,12 +6,12 @@ BatteryStrings 是一个单文件绿色工具（约 236 KB，依赖系统自带�
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | `1.2.1`（2026-12-22，图标更新） |
-| 上一稳定版 | `v1.2.0` |
-| 自动化测试 | 74 / 74 通过 |
+| 当前版本 | `1.2.2`（2026-12-23，修复开机自启后托盘窗口无法完整打开） |
+| 上一稳定版 | `v1.2.1` |
+| 自动化测试 | 76 / 76 通过 |
 | 运行要求 | Windows 10 / 11（x64 或 x86），系统自带 .NET Framework 4.x |
 
-发布说明：[`RELEASE_1.2.1.md`](RELEASE_1.2.1.md) · [1.2.0 功能发布说明](RELEASE_1.2.0.md)
+发布说明：[`RELEASE_1.2.2.md`](RELEASE_1.2.2.md) · [`RELEASE_1.2.1.md`](RELEASE_1.2.1.md) · [1.2.0 功能发布说明](RELEASE_1.2.0.md)
 历史版本：[`BETA3_RELEASE.md`](BETA3_RELEASE.md) · [`BETA2_RELEASE.md`](BETA2_RELEASE.md) · [`BETA1_RELEASE.md`](BETA1_RELEASE.md)
 
 <p align="center"><img src="docs/images/app-icon.png" width="112" alt="BatteryStrings 瓷白鼠标应用图标"></p>
@@ -92,7 +92,7 @@ BatteryStrings 是一个单文件绿色工具（约 236 KB，依赖系统自带�
 
 ## 快速开始
 
-1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（当前 `1.2.1` 正式版，见 [Releases · v1.2.1](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.2.1)），或按下方步骤从源码构建。
+1. 下载 [`dist/BatteryStrings.exe`](dist/BatteryStrings.exe)（当前 `1.2.2` 正式版，见 [Releases · v1.2.2](https://github.com/dicclong/MCHOSE-Mouse-Battery-Display/releases/tag/v1.2.2)），或按下方步骤从源码构建。
 2. 双击运行，程序出现在系统托盘并自动检测鼠标。
 3. 单击托盘图标切换主窗口显示 / 隐藏，双击打开主窗口，右键打开托盘菜单。
 
@@ -223,7 +223,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1
 ```
 
 - `tools/build.ps1` 将 `src/` 编译为 `dist/BatteryStrings.exe` 并输出 SHA256。
-- `tools/run-tests.ps1` 编译并运行回归测试，当前 **74 / 74 全部通过**。
+- `tools/run-tests.ps1` 编译并运行回归测试，当前 **76 / 76 全部通过**。
 - `tools/soak-monitor.ps1` 可用于长时间常驻稳定性观察。
 
 | 测试组 | 数量 | 覆盖范围 |
@@ -232,7 +232,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1
 | 1.2.0-beta.1 | 11 | 分级通知、统一 JSON 配置、旧配置迁移与损坏恢复、提醒状态持久化 |
 | 1.2.0-beta.2 | 8 | 状态文案各分支、自定义周期、诊断报告、监听状态、设置面板与托盘交互 |
 | 1.2.0-beta.3 | 10 | 电量历史记录 / 存储 / 统计、历史窗口、设置开关、500 次显示隐藏 / 快速刷新 / 设备切换与 150% 布局缩放 |
-| **合计** | **74** | **全部通过** |
+| 1.2.2 回归 | 2 | 开机自启隐藏期间扫描不折叠窗口、最小化期间布局与托盘恢复保持完整窗口及稳定句柄 |
+| **合计** | **76** | **全部通过** |
 
 ## 项目结构
 
@@ -252,7 +253,7 @@ src/
   RefreshPolicy.cs         智能刷新间隔、自定义周期与充电探针
   Diagnostics.cs           版本信息、结构化日志与资源统计
   TrayText.cs              托盘悬停文本（63 字符上限保护）
-tests/                     74 项自动化回归测试
+tests/                     76 项自动化回归测试
 tools/                     构建、测试、图标生成与常驻观察脚本
 dist/                      预编译的 BatteryStrings.exe 及 Beta 交付物
 ```
@@ -271,7 +272,8 @@ dist/                      预编译的 BatteryStrings.exe 及 Beta 交付物
 
 | 版本 | 主要内容 | 文档 |
 | --- | --- | --- |
-| **`1.2.1`** | **应用图标更新**：瓷白底、圆润鼠标轮廓、鼠标尾部略宽及绿色电量滚轮 | [`RELEASE_1.2.1.md`](RELEASE_1.2.1.md) |
+| **`1.2.2`** | **修复开机自启后托盘点击无法打开完整窗口**：隐藏/最小化期间不再把布局尺寸折叠为最小窗口，恢复时重套完整布局 | [`RELEASE_1.2.2.md`](RELEASE_1.2.2.md) |
+| `1.2.1` | **应用图标更新**：瓷白底、圆润鼠标轮廓、鼠标尾部略宽及绿色电量滚轮 | [`RELEASE_1.2.1.md`](RELEASE_1.2.1.md) |
 | `1.2.0` | **正式版**：汇总 beta.1 ~ beta.3 的分级通知、设置面板、状态文案、电量历史与续航统计 | [`RELEASE_1.2.0.md`](RELEASE_1.2.0.md) |
 | `1.2.0-beta.3` | 可选电量历史、7 日续航统计、历史窗口、压力 / 切换 / 缩放自动化验收 | [`BETA3_RELEASE.md`](BETA3_RELEASE.md) |
 | `1.2.0-beta.2` | 独立设置面板、清晰状态文案、诊断增强、精简托盘菜单与单击切换 | [`BETA2_RELEASE.md`](BETA2_RELEASE.md) |
